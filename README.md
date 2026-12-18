@@ -1,36 +1,170 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EnQ 영어 문제은행 (가칭 · 엔큐)
 
-## Getting Started
+모의고사부터 내신까지 대비하는 영어 문제은행 + 학원 관리 서비스입니다.
+선생님은 문제를 골라(또는 AI로 만들어) 시험지를 만들고 반에 숙제로 내주고, 학생은 폰으로 풀고, 채점·분석·학부모 리포트는 자동으로 나옵니다.
 
-First, run the development server:
+> 서비스 이름·색은 `src/lib/config.ts` 한 곳에서 바꿀 수 있어요.
+
+## 주요 기능
+
+| 대상 | 기능 |
+| --- | --- |
+| 선생님 | 오늘 할 일 홈, 반·학생 관리(학생 아이디 일괄 발급), 문제은행 검색·담기, 시험지 자동 구성·문제 교체, 실전 모의고사(18~45번 28문항·63점), 2단 PDF 인쇄(시험지/빠른 정답/해설지), 숙제(마감·제한 시간·재응시), 서술형 AI 1차 채점 → 선생님 확정, 오답 클리닉(쌍둥이 문제 자동 출제·오답 PDF), 학부모 리포트(로그인 없는 링크, 매달 자동), 단어장·단어 시험 |
+| 문제 만들기 | AI 새 문제 / 내 지문으로 변형 / 교과서 단원 선택 출제, AI 쌍둥이 문제, 웹 에디터 직접 등록, 시험지 붙여넣기·PDF·HWP(X) 가져오기 |
+| 학생 | 숙제 풀기(형광펜·선택지 지우기·표시·OMR), 결과·해설·단어 뜻 보기, 오답노트, 자습(약점 유형 집중), 단어장 플래시카드, 연속 학습일·포인트 |
+| 운영자 | 문제 검수·신고 처리, AI 대량 생성, 교과서·단원·본문 등록, 회원·학원 관리, 이용 통계 |
+| 공통 | 이메일·카카오·네이버·구글 로그인, 앱 내 알림·휴대폰 푸시(PWA)·이메일, 모바일 웹 + 홈 화면 설치 |
+
+기술: Next.js 16(App Router) · React 19 · Tailwind CSS 4 · Drizzle ORM + PostgreSQL · Better Auth · Google Gemini(무료 등급) · Vercel Schedules
+
+---
+
+## 로컬에서 실행하기
+
+필요한 것: Node.js 22 이상, pnpm, PostgreSQL 16
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```bash
+cp .env.example .env.local
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`.env.local`에서 최소한 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=http://localhost:3000`, `NEXT_PUBLIC_APP_URL=http://localhost:3000`, `CRON_SECRET`을 채운 뒤:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm db:push
+```
 
-## Learn More
+```bash
+pnpm db:seed
+```
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm db:demo
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`db:seed`는 공개 문제(자체 창작 지문 102문항)·문법 단원·샘플 교재를 넣고, `db:demo`는 데모 학원을 만듭니다. **`db:demo`는 운영 DB에서 실행하지 마세요.**
 
-## Deploy on Vercel
+| 데모 계정 | 아이디 | 비밀번호 |
+| --- | --- | --- |
+| 선생님(원장) | teacher@demo.enq | demo1234! |
+| 운영자 | admin@enq.local (또는 `ADMIN_EMAILS`의 첫 주소) | demo1234! |
+| 학생 | demo.s001 ~ demo.s008 | 1234 |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+검사:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+---
+
+## 배포하기 (Vercel + Supabase, 무료)
+
+### 1. Supabase — 데이터베이스
+
+1. [supabase.com](https://supabase.com)에서 새 프로젝트를 만듭니다. **Region은 Northeast Asia (Seoul)** 을 고르세요.
+2. 프로젝트 상단 **Connect** 버튼에서 연결 주소 두 개를 복사합니다.
+   - **Transaction pooler** (포트 6543) → `DATABASE_URL` (앱이 사용)
+   - **Session pooler** (포트 5432) → `DIRECT_URL` (스키마 반영용)
+3. 내 컴퓨터에서 `.env.local`에 위 두 값을 넣고 스키마·기본 콘텐츠를 올립니다.
+
+```bash
+pnpm db:push
+```
+
+```bash
+pnpm db:seed
+```
+
+```bash
+pnpm db:rls
+```
+
+`db:rls`는 모든 테이블에 행 수준 보안(RLS)을 켜서 Supabase의 자동 REST API로는 데이터에 접근하지 못하게 막습니다. 이 앱은 DB에 직접 접속하므로 영향이 없어요. **스키마가 바뀌어 `db:push`를 다시 하면 `db:rls`도 다시 실행하세요.**
+
+> Supabase 무료 플랜은 DB 500MB이고, **7일 동안 요청이 없으면 프로젝트가 일시 정지**돼요(대시보드에서 다시 켤 수 있음). 정식 운영 전에는 유료 플랜을 고려하세요.
+
+### 2. GitHub → Vercel — 앱
+
+1. 이 저장소를 GitHub에 올립니다.
+2. [vercel.com](https://vercel.com) → **Add New → Project** → 저장소 선택(Framework: Next.js 자동 인식).
+3. **Environment Variables**에 `.env.example`의 항목을 넣습니다. 처음에는 필수 항목만 넣어도 돼요.
+
+| 변수 | 필수 | 설명 |
+| --- | --- | --- |
+| `DATABASE_URL` | ✅ | Supabase Transaction pooler 주소 |
+| `BETTER_AUTH_SECRET` | ✅ | 32자 이상 임의 문자열 (`openssl rand -base64 32`) |
+| `BETTER_AUTH_URL` | ✅ | 배포 주소, 예: `https://enq.vercel.app` (끝에 `/` 없이) |
+| `NEXT_PUBLIC_APP_URL` | ✅ | 위와 같은 주소 |
+| `CRON_SECRET` | ✅ | 16자 이상 임의 문자열 (예약 작업 인증) |
+| `ADMIN_EMAILS` | ✅ | 운영자로 쓸 이메일 (쉼표로 여러 개) |
+| `GEMINI_API_KEY` | AI 쓰려면 | [Google AI Studio](https://aistudio.google.com/apikey)에서 무료 발급 |
+| `AI_DAILY_LIMIT` | | 학원당 하루 AI 작업 수 (기본 40) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | 메일 쓰려면 | [Resend](https://resend.com) 무료 플랜, 보내는 도메인 인증 필요 |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT_EMAIL` | 푸시 쓰려면 | `npx web-push generate-vapid-keys`로 생성 |
+| `KAKAO_*`, `NAVER_*`, `GOOGLE_*` | 소셜 로그인 쓰려면 | 아래 4번 참고. 비워 두면 버튼이 숨겨져요 |
+
+4. **Deploy**. 처음 배포된 주소(`https://프로젝트이름.vercel.app`)가 정해지면 `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`을 그 주소로 맞추고 **Redeploy** 합니다.
+5. 배포된 사이트에서 `ADMIN_EMAILS`에 넣은 이메일로 회원가입하면 운영자 권한이 붙습니다.
+
+`vercel.json`에 들어 있는 것:
+- `regions: ["icn1"]` — 서버 함수를 서울에서 실행(Supabase 서울 DB와 가깝게)
+- `schedules` — 매일 18시(KST) 마감 알림, 매달 1일 07시(KST) 학부모 리포트 자동 생성. Vercel이 `Authorization: Bearer $CRON_SECRET`을 붙여 호출합니다. Hobby 플랜은 실행 시각이 최대 15분 늦어질 수 있어요.
+
+> ⚠️ **Vercel Hobby(무료) 플랜은 개인·비상업용**입니다. 무료 베타 기간에는 괜찮지만, 구독료를 받기 시작하면 Pro 플랜으로 바꿔야 해요.
+
+### 3. 첫 설정 체크리스트
+
+- [ ] `src/lib/config.ts`의 `OPERATOR`(상호·대표자·사업자번호·주소·개인정보 보호책임자)와 `APP.supportEmail`을 실제 정보로 바꾸기 — 이용약관·개인정보처리방침에 그대로 표시됩니다.
+- [ ] `/legal/terms`, `/legal/privacy` 문구를 법률 검토 받기 (초안입니다)
+- [ ] 운영자 화면(`/admin/content`)에서 교과서·단원·본문 등록
+- [ ] 운영자 화면(`/admin/generate`)에서 AI로 공개 문제 늘리기 → 검수 후 공개
+
+### 4. 소셜 로그인 (선택)
+
+모든 콘솔에서 Redirect(Callback) URI를 `{BETTER_AUTH_URL}/api/auth/callback/{kakao|naver|google}` 형식으로 등록하세요.
+
+- **카카오**: [Kakao Developers](https://developers.kakao.com) → 앱 만들기 → 카카오 로그인 활성화 → 동의항목(닉네임). REST API 키 = `KAKAO_CLIENT_ID`, 보안 → Client Secret = `KAKAO_CLIENT_SECRET`. 이메일 동의항목은 비즈 앱 심사 후 쓸 수 있어요. 심사 후 `KAKAO_EMAIL_SCOPE=true`.
+- **네이버**: [네이버 개발자센터](https://developers.naver.com) → 애플리케이션 등록 → 네이버 로그인(이름·이메일).
+- **구글**: [Google Cloud Console](https://console.cloud.google.com) → API 및 서비스 → OAuth 동의 화면 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션).
+
+---
+
+## 꼭 알아 두세요
+
+**저작권**
+- 공개 문제은행(`db:seed`)의 지문은 모두 자체 창작이고, 전기문 속 인물은 가상 인물입니다.
+- 교과서 본문은 출판사 저작물입니다. 운영자가 `/admin/content`에 등록하기 전에 **출판사 이용 허락을 받을 책임은 운영자에게 있어요.** 본문마다 "출처·라이선스 메모"를 남겨 두세요.
+- 기출 원문은 학원 비공개 업로드(가져오기)로만 쓰도록 되어 있고, 공개 풀로 나가지 않습니다.
+
+**AI (Google Gemini 무료 등급)**
+- 무료 등급에서는 **입력한 내용이 Google의 제품 개선에 쓰일 수 있습니다.** 그래서 AI에는 지문·문제·학생 답안 텍스트만 보내고 학생 이름 같은 개인정보는 보내지 않도록 만들었어요. 개인정보처리방침에도 국외 이전·처리 위탁으로 적어 두었습니다.
+- 무료 등급은 분당·일일 호출 수 제한이 있습니다. 제한에 걸리면 "잠시 후 다시" 안내가 나와요. 학원당 하루 작업 수는 `AI_DAILY_LIMIT`으로 조절합니다.
+- AI가 만든 문제는 자동 검수(AI가 직접 풀어 보고 정답 대조) 후 **사람이 승인해야** 공개·사용됩니다.
+
+**가져오기 (HWP)**
+- PDF·HWPX·텍스트 붙여넣기는 실제 파일로 확인했습니다.
+- **HWP(한글 97~2018 바이너리) 읽기는 실제 시험지 파일로 확인하지 못했어요.** 읽지 못하면 "한글에서 PDF로 저장하거나 내용을 복사해 붙여 넣어 달라"는 안내가 나옵니다.
+
+---
+
+## 폴더 구조
+
+```
+src/
+  app/            화면 (t: 선생님, s: 학생, admin: 운영자, solve: 풀이, print: 인쇄, r: 학부모 리포트 링크)
+  components/     공통 UI, 문제 렌더러(question/), 인쇄·리포트 조각
+  db/             스키마(schema.ts), 시드 콘텐츠(seed/)
+  lib/            채점·마크업·유형 정의·날짜 등 순수 함수 (테스트 대상)
+  server/         서버 액션("use server")과 조회 함수, AI(ai/), 알림(notify.ts)
+scripts/          seed.ts, demo.ts, rls.ts
+```
+
+문제 지문 마크업: `<u>밑줄</u>`, `<u1>`~`<u5>`(번호 밑줄), `<b>굵게</b>`, `<blank>`, `<blankA>`~`<blankC>`, `<pos1>`~`<pos5>`(문장 삽입 위치), `<n1>`~`<n5>`(문장 번호). 빈 줄은 문단 나눔입니다.

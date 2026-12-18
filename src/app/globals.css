@@ -1,26 +1,211 @@
 @import "tailwindcss";
 
+@theme {
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dce7fd;
+  --color-brand-200: #c0d4fc;
+  --color-brand-300: #94b5f9;
+  --color-brand-400: #628ef4;
+  --color-brand-500: #3d6aee;
+  --color-brand-600: #284ee2;
+  --color-brand-700: #213dc9;
+  --color-brand-800: #2034a2;
+  --color-brand-900: #1f3180;
+  --color-navy: #0f1d40;
+  --color-navy-2: #172a57;
+
+  --font-sans: var(--font-pretendard), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-passage: Georgia, "Times New Roman", "Noto Serif", var(--font-pretendard), serif;
+
+  --radius-xl: 0.875rem;
+  --shadow-card: 0 1px 2px rgb(15 29 64 / 0.04), 0 2px 8px rgb(15 29 64 / 0.05);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f6f8fc;
+  color: #0f172a;
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
+
+/* ───── 시험지 지문 타이포그래피 ───── */
+.passage {
+  font-family: var(--font-passage);
+  font-size: 1.02rem;
+  line-height: 1.85;
+  letter-spacing: 0;
+  color: #111827;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.passage p + p {
+  margin-top: 0.6em;
+}
+.passage p {
+  text-indent: 0;
+}
+.mk-u {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.mk-label {
+  font-family: var(--font-sans);
+  font-size: 0.95em;
+  margin-right: 0.1em;
+}
+.mk-blank {
+  display: inline-block;
+  min-width: 7.5em;
+  border-bottom: 1.5px solid #111827;
+  margin: 0 0.2em;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 0.85em;
+  line-height: 1.2;
+}
+.mk-pick {
+  display: inline-block;
+  border: 1px solid #334155;
+  padding: 0 0.35em;
+  margin: 0 0.15em;
+  line-height: 1.4;
+}
+.mk-pos {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  margin: 0 0.15em;
+  white-space: nowrap;
+}
+.highlight-yellow {
+  background: #fff2a8;
+  border-radius: 2px;
+}
+
+/* ───── 인쇄 ───── */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 10mm 14mm;
+  }
+  body {
+    background: white !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-cols-2 {
+    column-count: 2;
+    column-gap: 9mm;
+    column-rule: 1px solid #cbd5e1;
+  }
+  .avoid-break {
+    break-inside: avoid;
+  }
+  .passage {
+    font-size: 10pt;
+    line-height: 1.6;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* 풀이 화면 형광펜 */
+::highlight(enq-pen) {
+  background-color: #fde68a;
+  color: inherit;
+}
+.enq-pen-mark {
+  background-color: #fde68a;
+  color: inherit;
+}
+
+/* ───── 인쇄용 A4 시트 (화면 미리보기 + 인쇄 공용) ───── */
+.sheet {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 12mm 11mm 14mm;
+  background: white;
+  color: #111827;
+  font-size: 10pt;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.12), 0 8px 24px rgb(15 23 42 / 0.08);
+}
+/* 2단은 인쇄에서만: 화면에서 2단을 쓰면 문서 전체 길이로 균형을 맞춰 오른쪽 단이 중간 번호부터 시작해 보인다 */
+.sheet-cols {
+  max-width: 150mm;
+  margin: 0 auto;
+}
+@media print {
+  .sheet-cols {
+    max-width: none;
+    column-count: 2;
+    column-gap: 9mm;
+    column-rule: 1px solid #cbd5e1;
+  }
+}
+.sheet .passage {
+  font-size: 10pt;
+  line-height: 1.62;
+}
+.sheet .q-block {
+  break-inside: avoid;
+  margin-bottom: 7mm;
+}
+.sheet .group-head {
+  break-after: avoid;
+}
+@media print {
+  .sheet {
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+  }
+  .print-bg {
+    background: white !important;
+    padding: 0 !important;
+  }
+}
+@media screen and (max-width: 860px) {
+  .sheet {
+    width: 100%;
+    min-height: 0;
+    padding: 6mm 5mm;
+  }
+  .sheet-cols {
+    max-width: none;
+  }
+}
+
+/* 약관 문서 */
+.legal h1 { font-size: 1.6rem; font-weight: 800; color: #0f172a; margin-bottom: .5rem; }
+.legal h2 { font-size: 1.05rem; font-weight: 700; color: #0f172a; margin-top: 2rem; margin-bottom: .5rem; }
+.legal p, .legal li { margin-top: .35rem; }
+.legal ol { list-style: decimal; padding-left: 1.4rem; }
+.legal ul { list-style: disc; padding-left: 1.4rem; }
+.legal table { width: 100%; border-collapse: collapse; margin-top: .75rem; font-size: 14px; }
+.legal th, .legal td { border: 1px solid #e2e8f0; padding: .5rem .6rem; text-align: left; vertical-align: top; }
+.legal th { background: #f8fafc; font-weight: 600; }
