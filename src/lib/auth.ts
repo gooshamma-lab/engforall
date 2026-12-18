@@ -52,7 +52,9 @@ export const enabledSocialProviders = Object.keys(socialProviders());
 
 export const auth = betterAuth({
   appName: APP.name,
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL: process.env.BETTER_AUTH_URL || APP.url,
+  // Vercel 미리보기 주소에서도 로그인할 수 있게
+  trustedOrigins: [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean).map((h) => `https://${h}`),
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {
     provider: "pg",

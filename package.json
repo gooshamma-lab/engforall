@@ -2,6 +2,9 @@
   "name": "enq",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -13,6 +16,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:rls": "tsx --env-file-if-exists=.env.local scripts/rls.ts",
+    "db:setup": "tsx --env-file-if-exists=.env.local scripts/setup-db.ts",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "db:demo": "tsx --env-file-if-exists=.env.local scripts/demo.ts"
   },

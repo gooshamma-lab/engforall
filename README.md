@@ -19,9 +19,80 @@
 
 ---
 
-## 로컬에서 실행하기
+## 배포하기 (Vercel + Supabase, 무료) — 내 컴퓨터에서 명령어를 칠 필요 없어요
 
-필요한 것: Node.js 22 이상, pnpm, PostgreSQL 16
+순서: **Supabase에서 DB 만들기 → Vercel에서 이 저장소 가져오기(환경 변수 입력) → Deploy → 운영자 이메일로 가입**
+
+DB 표 만들기·기본 문제 102개 넣기·보안 설정은 **Vercel이 배포할 때마다 자동으로** 합니다(`vercel.json`의 `pnpm db:setup && pnpm build`).
+
+### 1. Supabase — 데이터베이스
+
+1. [supabase.com](https://supabase.com) 가입 → **New project**.
+   - **Region: Northeast Asia (Seoul)**
+   - **Database Password**: 비밀번호에 `@ # / ? %` 같은 특수문자가 있으면 주소가 깨져요. **영문 대소문자+숫자로만 길게** 만들고 따로 적어 두세요.
+2. 프로젝트가 만들어지면 상단 **Connect** 버튼을 누릅니다. 주소 두 개를 복사해요. 주소 안의 `[YOUR-PASSWORD]`는 1번에서 만든 비밀번호로 바꿉니다.
+   - **Transaction pooler** (끝이 `:6543/postgres`) → `DATABASE_URL`
+   - **Session pooler** (끝이 `:5432/postgres`) → `DIRECT_URL`
+
+   > "Direct connection" 주소는 IPv6 전용이라 Vercel에서 연결이 안 될 수 있어요. 꼭 **pooler** 두 개를 쓰세요.
+
+> Supabase 무료 플랜은 DB 500MB이고, **7일 동안 요청이 없으면 프로젝트가 일시 정지**돼요(대시보드에서 다시 켤 수 있음). 정식 운영 전에는 유료 플랜을 고려하세요.
+
+### 2. Vercel — 앱
+
+1. [vercel.com](https://vercel.com)에 GitHub 계정으로 가입 → **Add New → Project** → 이 저장소 **Import** (Framework: Next.js 자동 인식, 다른 설정은 그대로).
+2. 같은 화면의 **Environment Variables**에 아래 필수 항목을 넣습니다.
+
+| 변수 | 필수 | 설명 |
+| --- | --- | --- |
+| `DATABASE_URL` | ✅ | Supabase **Transaction pooler** 주소 (6543) |
+| `DIRECT_URL` | ✅ | Supabase **Session pooler** 주소 (5432) — 배포 때 DB 표 만들기에 씀 |
+| `BETTER_AUTH_SECRET` | ✅ | 32자 이상 임의 문자열 (`openssl rand -base64 32`) |
+| `CRON_SECRET` | ✅ | 16자 이상 임의 문자열 (예약 작업 인증) |
+| `ADMIN_EMAILS` | ✅ | 운영자로 쓸 내 이메일 (쉼표로 여러 개) |
+| `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL` | 도메인 연결 시 | 비워 두면 Vercel 운영 주소(`https://프로젝트이름.vercel.app` 또는 연결한 도메인)를 자동으로 씁니다 |
+| `GEMINI_API_KEY` | AI 쓰려면 | [Google AI Studio](https://aistudio.google.com/apikey)에서 무료 발급 |
+| `AI_DAILY_LIMIT` | | 학원당 하루 AI 작업 수 (기본 40) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | 메일 쓰려면 | [Resend](https://resend.com) 무료 플랜, 보내는 도메인 인증 필요 |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT_EMAIL` | 푸시 쓰려면 | `npx web-push generate-vapid-keys`로 생성 |
+| `KAKAO_*`, `NAVER_*`, `GOOGLE_*` | 소셜 로그인 쓰려면 | 아래 4번 참고. 비워 두면 버튼이 숨겨져요 |
+
+3. **Deploy**. 빌드 로그에 `✔ DB 준비 완료`가 보이면 DB 준비가 끝난 거예요(처음엔 2~4분).
+4. 배포된 사이트에서 **`ADMIN_EMAILS`에 넣은 이메일로 회원가입**하면 운영자 권한이 붙습니다. 가입 후 화면의 "운영자 화면으로 가기"를 누르세요.
+5. 환경 변수를 나중에 추가·변경했다면 **Deployments → 최근 배포 → Redeploy** 해야 반영돼요.
+
+배포할 때 자동으로 일어나는 일 (`scripts/setup-db.ts`):
+- `drizzle/` 폴더의 마이그레이션으로 DB 표를 만들거나 바꿉니다.
+- 공개 문제·문법 단원·샘플 교재를 넣습니다. **이미 있는 건 건드리지 않아요** — 운영자가 고친 문제·검수 상태는 그대로 남습니다.
+- 모든 테이블에 행 수준 보안(RLS)을 켜서 Supabase의 자동 REST API로는 데이터에 접근하지 못하게 막습니다. 앱은 DB에 직접 접속하므로 영향이 없어요.
+- **운영(Production) 배포일 때만** 실행돼요. 미리보기(Preview) 배포는 DB를 건드리지 않습니다. 미리보기도 같은 DB를 쓰니, 운영과 나누려면 Preview용 `DATABASE_URL`을 따로 넣으세요.
+
+`vercel.json`에 들어 있는 것:
+- `regions: ["icn1"]` — 서버 함수를 서울에서 실행(Supabase 서울 DB와 가깝게)
+- `schedules` — 매일 18시(KST) 마감 알림, 매달 1일 07시(KST) 학부모 리포트 자동 생성. Vercel이 `Authorization: Bearer $CRON_SECRET`을 붙여 호출합니다. Hobby 플랜은 실행 시각이 최대 15분 늦어질 수 있어요.
+
+> ⚠️ **Vercel Hobby(무료) 플랜은 개인·비상업용**입니다. 무료 베타 기간에는 괜찮지만, 구독료를 받기 시작하면 Pro 플랜으로 바꿔야 해요.
+
+### 3. 첫 설정 체크리스트
+
+- [ ] `src/lib/config.ts`의 `OPERATOR`(상호·대표자·사업자번호·주소·개인정보 보호책임자)와 `APP.supportEmail`을 실제 정보로 바꾸기 — 이용약관·개인정보처리방침에 그대로 표시됩니다. GitHub에서 파일을 고쳐 저장(commit)하면 Vercel이 자동으로 다시 배포해요.
+- [ ] `/legal/terms`, `/legal/privacy` 문구를 법률 검토 받기 (초안입니다)
+- [ ] 운영자 화면(`/admin/content`)에서 교과서·단원·본문 등록
+- [ ] 운영자 화면(`/admin/generate`)에서 AI로 공개 문제 늘리기 → 검수 후 공개
+
+### 4. 소셜 로그인 (선택)
+
+모든 콘솔에서 Redirect(Callback) URI를 `https://내-서비스-주소/api/auth/callback/{kakao|naver|google}` 형식으로 등록하세요.
+
+- **카카오**: [Kakao Developers](https://developers.kakao.com) → 앱 만들기 → 카카오 로그인 활성화 → 동의항목(닉네임). REST API 키 = `KAKAO_CLIENT_ID`, 보안 → Client Secret = `KAKAO_CLIENT_SECRET`. 이메일 동의항목은 비즈 앱 심사 후 쓸 수 있어요. 심사 후 `KAKAO_EMAIL_SCOPE=true`.
+- **네이버**: [네이버 개발자센터](https://developers.naver.com) → 애플리케이션 등록 → 네이버 로그인(이름·이메일).
+- **구글**: [Google Cloud Console](https://console.cloud.google.com) → API 및 서비스 → OAuth 동의 화면 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션).
+
+---
+
+## 로컬에서 개발하기
+
+필요한 것: Node.js 22, pnpm, PostgreSQL 16
 
 ```bash
 pnpm install
@@ -31,14 +102,10 @@ pnpm install
 cp .env.example .env.local
 ```
 
-`.env.local`에서 최소한 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=http://localhost:3000`, `NEXT_PUBLIC_APP_URL=http://localhost:3000`, `CRON_SECRET`을 채운 뒤:
+`.env.local`에서 `DATABASE_URL`(로컬 PostgreSQL 주소), `BETTER_AUTH_SECRET`, `CRON_SECRET`을 채운 뒤(서비스 주소는 비워 두면 `http://localhost:3000`):
 
 ```bash
-pnpm db:push
-```
-
-```bash
-pnpm db:seed
+pnpm db:setup
 ```
 
 ```bash
@@ -49,7 +116,7 @@ pnpm db:demo
 pnpm dev
 ```
 
-`db:seed`는 공개 문제(자체 창작 지문 102문항)·문법 단원·샘플 교재를 넣고, `db:demo`는 데모 학원을 만듭니다. **`db:demo`는 운영 DB에서 실행하지 마세요.**
+`db:setup`은 배포 때와 똑같이 표 만들기·공개 문제 넣기·RLS를 하고, `db:demo`는 데모 학원을 만듭니다. **`db:demo`는 운영 DB에서 실행하지 마세요.**
 
 | 데모 계정 | 아이디 | 비밀번호 |
 | --- | --- | --- |
@@ -57,83 +124,21 @@ pnpm dev
 | 운영자 | admin@enq.local (또는 `ADMIN_EMAILS`의 첫 주소) | demo1234! |
 | 학생 | demo.s001 ~ demo.s008 | 1234 |
 
+**DB 구조(`src/db/schema.ts`)를 바꿨다면** 마이그레이션 파일을 만들어 함께 올리세요. 운영 DB에는 다음 배포 때 자동으로 반영됩니다.
+
+```bash
+pnpm db:generate
+```
+
+```bash
+pnpm db:setup
+```
+
 검사:
 
 ```bash
 pnpm typecheck && pnpm lint && pnpm test
 ```
-
----
-
-## 배포하기 (Vercel + Supabase, 무료)
-
-### 1. Supabase — 데이터베이스
-
-1. [supabase.com](https://supabase.com)에서 새 프로젝트를 만듭니다. **Region은 Northeast Asia (Seoul)** 을 고르세요.
-2. 프로젝트 상단 **Connect** 버튼에서 연결 주소 두 개를 복사합니다.
-   - **Transaction pooler** (포트 6543) → `DATABASE_URL` (앱이 사용)
-   - **Session pooler** (포트 5432) → `DIRECT_URL` (스키마 반영용)
-3. 내 컴퓨터에서 `.env.local`에 위 두 값을 넣고 스키마·기본 콘텐츠를 올립니다.
-
-```bash
-pnpm db:push
-```
-
-```bash
-pnpm db:seed
-```
-
-```bash
-pnpm db:rls
-```
-
-`db:rls`는 모든 테이블에 행 수준 보안(RLS)을 켜서 Supabase의 자동 REST API로는 데이터에 접근하지 못하게 막습니다. 이 앱은 DB에 직접 접속하므로 영향이 없어요. **스키마가 바뀌어 `db:push`를 다시 하면 `db:rls`도 다시 실행하세요.**
-
-> Supabase 무료 플랜은 DB 500MB이고, **7일 동안 요청이 없으면 프로젝트가 일시 정지**돼요(대시보드에서 다시 켤 수 있음). 정식 운영 전에는 유료 플랜을 고려하세요.
-
-### 2. GitHub → Vercel — 앱
-
-1. 이 저장소를 GitHub에 올립니다.
-2. [vercel.com](https://vercel.com) → **Add New → Project** → 저장소 선택(Framework: Next.js 자동 인식).
-3. **Environment Variables**에 `.env.example`의 항목을 넣습니다. 처음에는 필수 항목만 넣어도 돼요.
-
-| 변수 | 필수 | 설명 |
-| --- | --- | --- |
-| `DATABASE_URL` | ✅ | Supabase Transaction pooler 주소 |
-| `BETTER_AUTH_SECRET` | ✅ | 32자 이상 임의 문자열 (`openssl rand -base64 32`) |
-| `BETTER_AUTH_URL` | ✅ | 배포 주소, 예: `https://enq.vercel.app` (끝에 `/` 없이) |
-| `NEXT_PUBLIC_APP_URL` | ✅ | 위와 같은 주소 |
-| `CRON_SECRET` | ✅ | 16자 이상 임의 문자열 (예약 작업 인증) |
-| `ADMIN_EMAILS` | ✅ | 운영자로 쓸 이메일 (쉼표로 여러 개) |
-| `GEMINI_API_KEY` | AI 쓰려면 | [Google AI Studio](https://aistudio.google.com/apikey)에서 무료 발급 |
-| `AI_DAILY_LIMIT` | | 학원당 하루 AI 작업 수 (기본 40) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | 메일 쓰려면 | [Resend](https://resend.com) 무료 플랜, 보내는 도메인 인증 필요 |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT_EMAIL` | 푸시 쓰려면 | `npx web-push generate-vapid-keys`로 생성 |
-| `KAKAO_*`, `NAVER_*`, `GOOGLE_*` | 소셜 로그인 쓰려면 | 아래 4번 참고. 비워 두면 버튼이 숨겨져요 |
-
-4. **Deploy**. 처음 배포된 주소(`https://프로젝트이름.vercel.app`)가 정해지면 `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`을 그 주소로 맞추고 **Redeploy** 합니다.
-5. 배포된 사이트에서 `ADMIN_EMAILS`에 넣은 이메일로 회원가입하면 운영자 권한이 붙습니다.
-
-`vercel.json`에 들어 있는 것:
-- `regions: ["icn1"]` — 서버 함수를 서울에서 실행(Supabase 서울 DB와 가깝게)
-- `schedules` — 매일 18시(KST) 마감 알림, 매달 1일 07시(KST) 학부모 리포트 자동 생성. Vercel이 `Authorization: Bearer $CRON_SECRET`을 붙여 호출합니다. Hobby 플랜은 실행 시각이 최대 15분 늦어질 수 있어요.
-
-> ⚠️ **Vercel Hobby(무료) 플랜은 개인·비상업용**입니다. 무료 베타 기간에는 괜찮지만, 구독료를 받기 시작하면 Pro 플랜으로 바꿔야 해요.
-
-### 3. 첫 설정 체크리스트
-
-- [ ] `src/lib/config.ts`의 `OPERATOR`(상호·대표자·사업자번호·주소·개인정보 보호책임자)와 `APP.supportEmail`을 실제 정보로 바꾸기 — 이용약관·개인정보처리방침에 그대로 표시됩니다.
-- [ ] `/legal/terms`, `/legal/privacy` 문구를 법률 검토 받기 (초안입니다)
-- [ ] 운영자 화면(`/admin/content`)에서 교과서·단원·본문 등록
-- [ ] 운영자 화면(`/admin/generate`)에서 AI로 공개 문제 늘리기 → 검수 후 공개
-
-### 4. 소셜 로그인 (선택)
-
-모든 콘솔에서 Redirect(Callback) URI를 `{BETTER_AUTH_URL}/api/auth/callback/{kakao|naver|google}` 형식으로 등록하세요.
-
-- **카카오**: [Kakao Developers](https://developers.kakao.com) → 앱 만들기 → 카카오 로그인 활성화 → 동의항목(닉네임). REST API 키 = `KAKAO_CLIENT_ID`, 보안 → Client Secret = `KAKAO_CLIENT_SECRET`. 이메일 동의항목은 비즈 앱 심사 후 쓸 수 있어요. 심사 후 `KAKAO_EMAIL_SCOPE=true`.
-- **네이버**: [네이버 개발자센터](https://developers.naver.com) → 애플리케이션 등록 → 네이버 로그인(이름·이메일).
-- **구글**: [Google Cloud Console](https://console.cloud.google.com) → API 및 서비스 → OAuth 동의 화면 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션).
 
 ---
 
@@ -164,7 +169,8 @@ src/
   db/             스키마(schema.ts), 시드 콘텐츠(seed/)
   lib/            채점·마크업·유형 정의·날짜 등 순수 함수 (테스트 대상)
   server/         서버 액션("use server")과 조회 함수, AI(ai/), 알림(notify.ts)
-scripts/          seed.ts, demo.ts, rls.ts
+scripts/          setup-db.ts(배포 때 DB 준비), seed.ts, demo.ts, rls.ts
+drizzle/          DB 마이그레이션 (pnpm db:generate 로 생성)
 ```
 
 문제 지문 마크업: `<u>밑줄</u>`, `<u1>`~`<u5>`(번호 밑줄), `<b>굵게</b>`, `<blank>`, `<blankA>`~`<blankC>`, `<pos1>`~`<pos5>`(문장 삽입 위치), `<n1>`~`<n5>`(문장 번호). 빈 줄은 문단 나눔입니다.

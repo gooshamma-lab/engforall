@@ -9,13 +9,14 @@ import postgres from "postgres";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import * as s from "../src/db/schema";
+import { pgOptions } from "../src/db/connection";
 import { gradeResponse } from "../src/lib/grading";
 import type { AnswerResponse, QuestionAnswer } from "../src/lib/types";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is required");
 if (process.env.NODE_ENV === "production" && !process.env.FORCE_DEMO) throw new Error("운영 환경에서는 실행하지 않아요 (FORCE_DEMO=1 로 강제)");
-const client = postgres(url, { prepare: false, max: 1 });
+const client = postgres(url, pgOptions(url, 1));
 const db = drizzle(client, { schema: s, casing: "snake_case" });
 
 const PREFIX = "demo";

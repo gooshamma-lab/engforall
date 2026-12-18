@@ -7,7 +7,10 @@ export const APP = {
   description:
     "선생님은 클릭 몇 번으로 시험지를 만들어 반에 내주고, 학생은 폰으로 풀고, 채점과 분석은 자동으로. 중1~고3 영어 문제은행.",
   supportEmail: "support@example.com",
-  url: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  /** 서비스 주소. 비워 두면 Vercel 운영 주소(https://프로젝트.vercel.app)를 자동으로 쓴다. */
+  url:
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
 };
 
 /**
